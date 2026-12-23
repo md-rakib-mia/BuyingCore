@@ -1,0 +1,19 @@
+/vendor
+/node_modules
+/public/storage
+/public/hot
+/storage/*.key
+/storage/pail
+.env
+.env.*
+!.env.example
+.phpunit.result.cache
+.phpunit.cache
+/.fleet
+/.idea
+/.vscode
+Homestead.json
+Homestead.yaml
+auth.json
+*.log
+# composer.lock is intentionally committed for reproducible installs.

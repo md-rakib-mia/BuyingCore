@@ -1,0 +1,71 @@
+Private GitHub রিপোজিটরি থেকে cPanel-এ Laravel প্রজেক্ট অটো-ডিপ্লয় (CI/CD) করার সম্পূর্ণ A to Z গাইড নিচে দেওয়া হলো।
+এই পদ্ধতিতে আপনি পিসি থেকে গিটহাবে কোড push করার সাথে সাথেই আপনার লাইভ সাইট অটোমেটিক আপডেট হয়ে যাবে।
+
+ধাপ ১: আপনার প্রজেক্ট ফোল্ডারে .cpanel.yml তৈরি করা
+
+আপনার লোকাল পিসিতে থাকা Laravel প্রজেক্টের একদম মেইন (Root) ফোল্ডারে .cpanel.yml নামে একটি ফাইল তৈরি করুন এবং নিচের কোডটি পেস্ট করুন:
+yaml
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/YOUR_CPANEL_USER/public_html/
+    - /bin/cp -R * $DEPLOYPATH
+    - cd $DEPLOYPATH && /opt/cpanel/composer/bin/composer install --no-dev --optimize-autoloader
+    - cd $DEPLOYPATH && /usr/local/bin/php artisan migrate --force
+    - cd $DEPLOYPATH && /usr/local/bin/php artisan optimize:clear
+Use code with caution.
+(গুরুত্বপূর্ণ: কোডের YOUR_CPANEL_USER লেখাটি কেটে আপনার cPanel-এর আসল ইউজারনেমটি বসিয়ে দিন। আপনার সাইট যদি সাবডোমেইন বা অন্য ফোল্ডারে থাকে, তবে public_html/-এর বদলে সেই ফোল্ডারের পাথ দেবেন)।
+এরপর এই ফাইলসহ আপনার পুরো প্রজেক্টটি আপনার Private GitHub Repository-তে পুশ (git push) করে দিন।
+
+ধাপ ২: cPanel থেকে SSH Key তৈরি করে GitHub-এ যুক্ত করা
+
+প্রাইভেট রিপোজিটরি অ্যাক্সেস করার জন্য cPanel এবং GitHub-এর মধ্যে একবার অনুমতি (Permission) সেট করতে হবে:
+1. cPanel-এ লগইন করে Advanced সেকশন থেকে Terminal ওপেন করুন।
+2. নিচের কমান্ডটি লিখে Enter চাপুন (এরপর যা আসবে সবগুলোতে শুধু Enter চাপতে থাকুন, কোনো পাসওয়ার্ড দেওয়ার দরকার নেই):bash
+ssh-keygen -t ed25519 -C "cpanel-deploy"
+Use code with caution.
+3. কী (Key) তৈরি হয়ে গেলে নিচের কমান্ডটি দিয়ে কী-টি স্ক্রিনে দেখুন এবং পুরোটা কপি করুন (ssh-ed25519 থেকে শুরু করে একদম শেষ পর্যন্ত):bash
+cat ~/.ssh/id_ed25519.pub
+Use code with caution.
+4. এবার আপনার GitHub রিপোজিটরিতে যান: Settings > Deploy keys > Add deploy key।
+5. Title-এ লিখুন cPanel, এবং Key-এর ঘরে কপি করা কোডটি পেস্ট করে Add key বাটনে ক্লিক করুন।
+
+ধাপ ৩: cPanel-এ Git রিপোজিটরি ক্লোন করা
+
+1. GitHub রিপোজিটরির মেইন পেজে গিয়ে সবুজ রঙের <> Code বাটনে ক্লিক করুন, SSH ট্যাব সিলেক্ট করুন এবং লিংকটি কপি করুন (এটি দেখতে git@github.com:username/repo.git এরকম হবে)।
+2. এবার cPanel-এ ফিরে গিয়ে Files সেকশন থেকে Git™ Version Control ওপেন করুন এবং Create বাটনে ক্লিক করুন।
+3. ফর্মটি নিচের মতো করে পূরণ করুন:
+	• Clone a Repository: এটি অন (On) রাখুন।
+	• Clone URL: গিটহাব থেকে কপি করা SSH লিংকটি দিন।
+	• Repository Path: এটি /home/YOUR_CPANEL_USER/repositories/project-name এমন থাকবে (ডিফল্ট যা আছে তাই রাখতে পারেন)।
+	• Repository Name: প্রজেক্টের একটি নাম দিন।
+4. নিচে Create বাটনে ক্লিক করুন। (সফলভাবে ক্লোন হলে লিস্টে আপনার প্রজেক্টটি দেখাবে)।
+
+ধাপ ৪: সার্ভারে .env এবং ডাটাবেজ সেটআপ (শুধুমাত্র প্রথমবার)
+
+যেহেতু .env ফাইল গিটহাবে থাকে না, তাই প্রথমবার ম্যানুয়ালি এটি সেট করতে হবে:
+1. cPanel-এর File Manager দিয়ে আপনার লাইভ ফোল্ডারে (public_html বা আপনার নির্ধারিত ফোল্ডার) যান।
+2. সেখানে নতুন একটি .env ফাইল তৈরি করুন এবং আপনার লোকাল .env-এর কোডগুলো পেস্ট করে লাইভ ডাটাবেজের নাম, ইউজারনেম ও পাসওয়ার্ড বসিয়ে সেভ করুন।
+3. public_html ফোল্ডারের ভেতর .htaccess ফাইলটি চেক করুন যেন সব রিকোয়েস্ট public/ ফোল্ডারে রিডাইরেক্ট হয়। (যদি না থাকে, তবে রুটে একটি .htaccess তৈরি করে নিচের কোড দিন):apache
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+Use code with caution.
+
+ধাপ ৫: অটোমেটিক আপডেট (Webhook) চালু করা
+
+এখন আপনি যখনই গিটহাবে কোড পুশ করবেন, cPanel যেন সাথে সাথে জানতে পারে সেজন্য Webhook সেট করতে হবে:
+1. cPanel-এর Git™ Version Control-এ গিয়ে আপনার রিপোজিটরির পাশে Manage বাটনে ক্লিক করুন।
+2. Pull or Deploy ট্যাবে যান এবং নিচে Update from Remote বা Deploy HEAD Commit বাটনে ক্লিক করে প্রথমবারের মতো ম্যানুয়ালি ডিপ্লয় করে চেক করুন সব ঠিকমতো কাজ করছে কিনা।
+3. অটোমেশনের জন্য আপনার GitHub রিপোজিটরির Settings > Webhooks > Add webhook-এ যান।
+4. Payload URL-এর ঘরে cPanel থেকে পাওয়া Webhook URL-টি দিন (অথবা cPanel ডকুমেন্টেশন অনুযায়ী https://yourdomain.com... লিংকটি দিন—অনেক হোস্টিংয়ে Manage পেজেই সরাসরি Webhook URL দেওয়া থাকে)।
+(নোট: আপনার হোস্টিংয়ে সরাসরি Webhook URL না দেখালে, যখনই আপডেট দরকার হবে তখন cPanel-এর Git পেজে এসে শুধু Deploy HEAD Commit বাটনে একটি ক্লিক করলেই সব আপডেট হয়ে যাবে)।
+
+এখন থেকে আপনার প্রতিদিনের কাজ:
+
+১. পিসিতে কোড এডিট করবেন।
+২. টার্মিনালে git add ., git commit -m "update", এবং git push দেবেন।
+৩. ব্যস! কোনো ফাইল জিপ করা বা আপলোড ছাড়াই আপনার লাইভ ওয়েবসাইট আপডেট হয়ে যাবে।
+সেটআপ করার সময় কোনো ধাপে আটকে গেলে আমাকে জানাতে পারেন—বিশেষ করে:
+• আপনার cPanel-এ কি Webhook URL-টি সরাসরি দেখা যাচ্ছে, নাকি শুধু Deploy HEAD Commit বাটন দেখাচ্ছে? (তাহলে অটো-ট্রিগারের বিকল্প সহজ উপায় বলে দেব)

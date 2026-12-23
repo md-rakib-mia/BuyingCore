@@ -1,0 +1,70 @@
+	======================================
+	       BuyingCore Project cPanel Setup Guide
+	======================================
+
+Note: BuyingCore has no web installer. You must use cPanel Terminal or SSH to run the setup commands.
+
+Prerequisites:
+
+~ PHP >= 8.2 (select via cPanel > Select PHP Version / MultiPHP Manager) with extensions:
+  openssl, mbstring, ctype, json, tokenizer, xml, dom, curl, fileinfo, gd, pdo_mysql
+~ Composer 2 (usually pre-installed on cPanel Terminal)
+~ MySQL 8.0+ / MariaDB database & user created via cPanel > Manage My Databases (grant ALL PRIVILEGES)
+~ Domain or Subdomain pointed to the project's /public folder (Document Root: /home/username/buyingcore/public)
+~ Valid SSL Certificate (AutoSSL / Let's Encrypt enabled for HTTPS)
+~ SSH / cPanel Terminal access
+
+Steps to Deploy on cPanel:
+
+1. Upload Project Files:
+Upload the project ZIP to /home/username/buyingcore (outside public_html) and extract it via cPanel File Manager.
+
+2. Point Domain Document Root to /public:
+Go to cPanel > Domains > Manage and set the Document Root of your domain/subdomain to:
+/home/username/buyingcore/public
+
+3. Open cPanel Terminal and go to project root:
+cd ~/buyingcore
+
+4. Install PHP dependencies (production mode):
+composer install --no-dev --optimize-autoloader
+
+5. Set up production environment file:
+cp .env.example .env
+
+Open .env and configure:
+~ APP_ENV=production
+~ APP_DEBUG=false
+~ APP_URL=https://yourdomain.com
+~ SESSION_SECURE_COOKIE=true
+~ DB_DATABASE, DB_USERNAME, DB_PASSWORD (from cPanel MySQL Databases)
+~ ADMIN_EMAIL, ADMIN_USERNAME, ADMIN_INITIAL_PASSWORD (at least 12 characters, mixed case, and a number)
+~ MAIL_MAILER=smtp, MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD, MAIL_FROM_ADDRESS (use cPanel Email Accounts or external SMTP)
+
+6. Run BuyingCore installer (twice):
+php artisan buyingcore:install
+php artisan buyingcore:install
+
+7. Prepare logs, storage link, permissions & cache:
+mkdir -p storage/logs
+chmod -R 775 storage bootstrap/cache
+php artisan storage:link
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+php artisan buyingcore:doctor
+
+8. Set up Cron Job for Scheduler & Backups (cPanel > Cron Jobs):
+Add a cron job running every minute (* * * * *):
+/usr/local/bin/php /home/username/buyingcore/artisan schedule:run >> /dev/null 2>&1
+
+Default Admin Credentials:
+
+~ Email: Set via ADMIN_EMAIL in .env (or username set via ADMIN_USERNAME)
+~ Password: Set via ADMIN_INITIAL_PASSWORD in .env (forced to change on first login)
+
+Important Production Notes:
+
+~ Always set SEED_DEMO_DATA=false on live cPanel servers.
+~ Back up both APP_KEY and BLIND_INDEX_KEY from .env safely; losing either makes encrypted data unreadable.
+~ Never place .env inside public_html; keeping the app in ~/buyingcore with Document Root set to ~/buyingcore/public protects sensitive files.
