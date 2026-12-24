@@ -17,3 +17,7 @@ Homestead.yaml
 auth.json
 *.log
 # composer.lock is intentionally committed for reproducible installs.
+
+setup_Rakib/
+auto.txt
+part*.xml
